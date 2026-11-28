@@ -448,7 +448,9 @@ test('2.0: the Store, Files and DiceGaming', () => {
   const fs = require('fs'), path = require('path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const store = read('js/store.js'), files = read('js/apps/files.js'), gaming = read('js/apps/gaming.js'), html = read('index.html');
-  const ids = [...store.matchAll(/\['([a-z][\w-]*(?:\.[\w-]+){2,})', '/g)].map((m) => m[1]);
+  // (the Store's suggestions live in catalog.js since 2.6, so the DiceOS page can offer them too)
+  const ids = [...read('js/catalog.js').matchAll(/\['([a-z][\w-]*(?:\.[\w-]+){2,})', '/g)].map((m) => m[1]);
+  assert.ok(/CATALOG\.flathub/.test(store));
   assert.ok(ids.length >= 15 && ids.includes('org.videolan.VLC') && ids.includes('com.moonlight_stream.Moonlight'));
   ids.forEach((id) => assert.match(id, /^[A-Za-z][\w-]*(\.[\w-]+){2,}$/));
   assert.ok(!/data:image\/png;base64/.test(store + gaming), 'no stored logos: icons come from the app (or the site) when shown');
