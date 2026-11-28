@@ -459,3 +459,27 @@ test('2.0: the Store, Files and DiceGaming', () => {
   ["e.key === 'Delete'", "e.key === 'F2'", "k === 'v'", 'dragstart', 'contextmenu', "'trash:'"].forEach((s) => assert.ok(files.includes(s), s));
   ['js/drive.js', 'js/fs.js', 'js/store.js', 'js/apps/gaming.js'].forEach((f) => assert.ok(html.includes(f), f));
 });
+
+test('the Terminal: pipes, chains, files to and fro (2.7)', () => {
+  const L = require('../js/logic.js');
+  const env = { disk: L.newDisk('sam'), cwd: '/home/sam', user: 'sam', apps: [], friends: {}, rand: () => 0.5, now: Date.now(), started: Date.now(), history: [], look: 'day', screen: '1x1', version: 't' };
+  const text = (r) => r.out.map((l) => (typeof l === 'string' ? l : l.s.map((x) => x[0]).join('')));
+  const run = (line) => { const r = L.run(line, env); env.cwd = r.cwd; env.prev = r.prev; return r; };
+  run('echo milk > list.txt && echo eggs >> list.txt && echo milk >> list.txt');
+  assert.deepStrictEqual(text(run('cat list.txt | sort | uniq -c')), ['   1 eggs', '   2 milk']);
+  assert.deepStrictEqual(text(run('grep -n milk list.txt')), ['1:milk', '3:milk']);
+  assert.deepStrictEqual(text(run('cat list.txt | grep -i EGG | wc -l')), ['1']);
+  assert.deepStrictEqual(text(run('nope && echo no')).length, 1);
+  assert.deepStrictEqual(text(run('nope ; echo yes')).pop(), 'yes');
+  run('mkdir a; cp list.txt a/; mv a/list.txt a/shop.txt');
+  assert.ok(L.walk(env.disk, '/home/sam/a/shop.txt') && L.walk(env.disk, '/home/sam/list.txt'));
+  assert.deepStrictEqual(text(run('find . -name "*.txt"')).filter((x) => /shop|list/.test(x)), ['./a/shop.txt', './list.txt']);
+  run('ls > files.txt');
+  assert.ok(text(run('cat files.txt')).includes('a/'));
+  assert.deepStrictEqual(text(run('head -n 1 list.txt')), ['milk']);
+  assert.deepStrictEqual(text(run('echo "a | b" > q.txt; cat q.txt')), ['a | b']);
+  run('cd a'); assert.strictEqual(run('cd -').cwd, '/home/sam');
+  assert.match(text(run('tree')).join('\n'), /└── |├── /);
+  assert.deepStrictEqual(text(run('calc 12*7')), ['= 84']);
+  assert.match(text(run('cp a b'))[0], /is a folder/);
+});
