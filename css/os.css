@@ -24,6 +24,7 @@
 
 /* ======================================================================== tidy and hey: the real ones, in a terminal */
 /* (js/apps/suiteterm.js) a terminal running just that app; the app paints its own colours on it */
+.suite-host { position: absolute; inset: 0; }
 .suite-term { position: absolute; inset: 0; display: flex; background: #1b1410; --vt-fg: #f6ecdc; --vt-bg: #1b1410; }
 .suite-term .st-screen { position: absolute; inset: 0; padding: 8px 10px; overflow: hidden; color: var(--vt-fg); background: var(--vt-bg); font: 13.5px/1.2 ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, var(--mono), monospace; cursor: text; user-select: text; -webkit-user-select: text; }
 .suite-term .st-screen .vt-hist { display: none; }

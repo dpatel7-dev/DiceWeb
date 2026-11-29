@@ -19,13 +19,17 @@
     D.launch('terminal', { arg: 'run:' + cmd });
   };
 
-  Object.keys(APPS).forEach((id) => D.register({ id, mount(root, ctx) {
-    if (real() && !(ctx.arg && /^browser/.test(ctx.arg))) { setTimeout(() => { ctx.close(); D.suiteReal(id); }, 0); return {}; }
-    root.classList.add('suite-term');
-    root.innerHTML = '<div class="st-screen" tabindex="-1"></div><textarea class="st-keys" aria-label="' + id + ': type here" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><p class="st-wait">Starting ' + id + '…</p>';
-    const box = root.querySelector('.st-screen'), keys = root.querySelector('textarea');
-    let proc = null, cw = 8, chh = 17, gone = false;
-    const vt = new DiceVT(box, { dark: () => true, onReply: (s) => { if (proc) proc.input(s); }, onTitle: () => {}, onColors: () => { root.style.background = getComputedStyle(box).getPropertyValue('--vt-bg') || ''; } });
+  // One of them on a screen of its own, inside any element: a window here, or a pane of Terminal.
+  // o: { argv, onExit(code), onTitle(t) }. Returns { el, focus(), fit(), restart(), kill() }.
+  D.suiteScreen = function (host, id, o) {
+    o = o || {};
+    const el = document.createElement('div');
+    el.className = 'suite-term';
+    el.innerHTML = '<div class="st-screen" tabindex="-1"></div><textarea class="st-keys" aria-label="' + id + ': type here" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><p class="st-wait">Starting ' + id + '…</p>';
+    host.appendChild(el);
+    const box = el.querySelector('.st-screen'), keys = el.querySelector('textarea');
+    let proc = null, cw = 8, chh = 17, gone = false, dead = false;
+    const vt = new DiceVT(box, { dark: () => true, onReply: (s) => { if (proc) proc.input(s); }, onTitle: (t) => { if (o.onTitle) o.onTitle(t); }, onColors: () => { el.style.background = getComputedStyle(box).getPropertyValue('--vt-bg') || ''; } });
     vt.focused = true;
     function measure() {
       const probe = document.createElement('span');
@@ -48,20 +52,22 @@
       vt.reset();
       fit();
       getBundle(id).then((b) => {
-        root.querySelector('.st-wait').hidden = true;
-        ctx.setTitle(id);
+        if (dead) return;
+        el.querySelector('.st-wait').hidden = true;
+        if (o.onTitle) o.onTitle(id);
         proc = D.node.run(b, {
-          term: { write: (s) => vt.write(s) }, argv: APPS[id].argv, cols: vt.cols, rows: vt.rows, cwd: D.home(),
+          term: { write: (s) => vt.write(s) }, argv: o.argv || [], cols: vt.cols, rows: vt.rows, cwd: o.cwd || D.home(),
           env: { DJP7_LOOK: D.night() ? 'dark' : 'light', HOME: D.home() },
           onExit: (code) => {
             proc = null; gone = true;
-            if (!code) { ctx.close(); return; }
+            if (o.onExit && o.onExit(code) === false) return;
             vt.write('\r\n\x1b[2m[' + id + ' stopped. Press Enter to start it again.]\x1b[0m\r\n');
           },
         });
-      }, (e) => { root.querySelector('.st-wait').textContent = e.message; });
+      }, (e) => { el.querySelector('.st-wait').textContent = e.message; });
     }
     keys.addEventListener('keydown', (e) => {
+      if (o.keys && o.keys(e)) return;
       if ((e.ctrlKey || e.metaKey) && (e.key === 'v' || e.key === 'V') && !e.shiftKey && !e.altKey) return; // paste
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'C' || e.key === 'c')) { e.preventDefault(); const t = getSelection().toString(); if (t && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); return; }
       if (gone) { if (e.key === 'Enter') { e.preventDefault(); start(); } return; }
@@ -72,14 +78,25 @@
     keys.addEventListener('paste', (e) => { e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text'); if (t && proc) proc.input(vt.paste ? '\x1b[200~' + t + '\x1b[201~' : t); });
     keys.addEventListener('focus', () => { vt.focused = true; vt.render(); D.keyHook = (e) => e.target === keys && !(e.ctrlKey && (e.key === '1' || e.key === '2')); });
     keys.addEventListener('blur', () => { vt.focused = false; vt.render(); if (D.keyHook) D.keyHook = null; });
-    root.addEventListener('pointerup', () => { if (!getSelection().toString()) keys.focus({ preventScroll: true }); });
+    el.addEventListener('pointerup', () => { if (!getSelection().toString()) keys.focus({ preventScroll: true }); });
     setTimeout(() => { keys.focus({ preventScroll: true }); start(); }, 30);
+    return {
+      el, fit, restart: start,
+      focus: () => keys.focus({ preventScroll: true }),
+      kill() { dead = true; ro.disconnect(); if (proc) proc.kill(); proc = null; if (document.activeElement === keys) D.keyHook = null; el.remove(); },
+    };
+  };
+
+  Object.keys(APPS).forEach((id) => D.register({ id, mount(root, ctx) {
+    if (real() && !(ctx.arg && /^browser/.test(ctx.arg))) { setTimeout(() => { ctx.close(); D.suiteReal(id); }, 0); return {}; }
+    root.classList.add('suite-host');
+    const s = D.suiteScreen(root, id, { argv: APPS[id].argv, onTitle: (t) => ctx.setTitle(t), onExit: (code) => { if (!code) { ctx.close(); return false; } return true; } });
     ctx.legend([]);
     return {
-      resume() { setTimeout(() => keys.focus({ preventScroll: true }), 50); },
-      resize: fit,
-      onAction(a) { if (a === 'a') { keys.focus(); return true; } return a !== 'b' && a !== 'menu' && a !== 'quick'; },
-      unmount() { ro.disconnect(); if (proc) proc.kill(); if (D.keyHook) D.keyHook = null; },
+      resume() { setTimeout(() => s.focus(), 50); },
+      resize: s.fit,
+      onAction(a) { if (a === 'a') { s.focus(); return true; } return a !== 'b' && a !== 'menu' && a !== 'quick'; },
+      unmount() { s.kill(); },
     };
   } }));
 })();
