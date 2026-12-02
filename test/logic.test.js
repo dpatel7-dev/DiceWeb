@@ -195,6 +195,12 @@ test('SereneTab: the address bar and where pages open', () => {
   assert.strictEqual(L.howToShow('https://djp7.pythonanywhere.com/dice', here).how, 'frame');
   assert.strictEqual(L.howToShow('http://192.168.1.4:8123', here).how, 'window', 'a secure page cannot show an insecure one');
   assert.strictEqual(L.howToShow('http://192.168.1.4:8123', 'http://localhost:8123/').how, 'frame');
+  // on DiceOS, with Shield: nearly everything shows inside SereneTab; signing in and films get a window
+  const os = 'http://127.0.0.1:7070/';
+  assert.strictEqual(L.howToShow('https://github.com/dpatel7-dev', os, true).how, 'frame');
+  assert.strictEqual(L.howToShow('https://www.google.com/search?q=dice', os, true).how, 'frame');
+  assert.strictEqual(L.howToShow('https://accounts.google.com/signin', os, true).how, 'window');
+  assert.strictEqual(L.howToShow('https://www.netflix.com/browse', os, true).how, 'window');
   const yt = L.howToShow('https://www.youtube.com/watch?v=dQw4w9WgXcQ', here);
   assert.deepStrictEqual([yt.how, yt.url], ['frame', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ']);
   assert.strictEqual(L.weatherWords(0).kind, 'clear');
