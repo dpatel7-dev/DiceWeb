@@ -161,12 +161,12 @@ test('the emulator\'s pretend computer loads before DiceWeb looks for a real one
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const at = (f) => html.indexOf('js/' + f);
   assert.ok(at('emu.js') > 0 && at('emu.js') < at('core.js') && at('core.js') < at('sys.js'));
-  for (const f of ['scape.js', 'skyline.js', 'apps/calculator.js', 'apps/axiom.js', 'apps/serenetab.js', 'apps/clock.js', 'apps/monitor.js']) assert.ok(at(f) > 0, f);
+  for (const f of ['scape.js', 'skyline.js', 'apps/calculator.js', 'apps/axiom.js', 'apps/lens.js', 'apps/clock.js', 'apps/monitor.js']) assert.ok(at(f) > 0, f);
   const emu = fs.readFileSync(path.join(__dirname, '..', 'js', 'emu.js'), 'utf8');
   assert.match(emu, /if \(!\/\[\?&\]emu=1/); // it does nothing unless the emulator opened it
 });
 
-test('SereneTab: the sun and moon over a city', () => {
+test('Lens: the sun and moon over a city', () => {
   const L = require('../js/logic.js');
   // New York at solar noon on the longest day: the sun is due south, 90 - 40.7 + 23.4 degrees up
   const noon = L.sunPos(new Date('2026-06-21T16:58:00Z'), 40.71, -74.01);
@@ -181,7 +181,7 @@ test('SereneTab: the sun and moon over a city', () => {
   assert.match(L.cityTime(new Date('2026-11-23T21:30:00Z'), 'Europe/London'), /^9:30 pm$/);
 });
 
-test('SereneTab: the address bar and where pages open', () => {
+test('Lens: the address bar and where pages open', () => {
   const L = require('../js/logic.js');
   assert.deepStrictEqual(L.omni('wikipedia.org', 'ddg'), { url: 'https://wikipedia.org', search: false });
   assert.deepStrictEqual(L.omni('localhost:8123', 'ddg'), { url: 'http://localhost:8123', search: false });
@@ -195,7 +195,7 @@ test('SereneTab: the address bar and where pages open', () => {
   assert.strictEqual(L.howToShow('https://djp7.pythonanywhere.com/dice', here).how, 'frame');
   assert.strictEqual(L.howToShow('http://192.168.1.4:8123', here).how, 'window', 'a secure page cannot show an insecure one');
   assert.strictEqual(L.howToShow('http://192.168.1.4:8123', 'http://localhost:8123/').how, 'frame');
-  // on DiceOS, with Shield: nearly everything shows inside SereneTab; signing in and films get a window
+  // on DiceOS, with Shield: nearly everything shows inside Lens; signing in and films get a window
   const os = 'http://127.0.0.1:7070/';
   assert.strictEqual(L.howToShow('https://github.com/dpatel7-dev', os, true).how, 'frame');
   assert.strictEqual(L.howToShow('https://www.google.com/search?q=dice', os, true).how, 'frame');
@@ -209,7 +209,7 @@ test('SereneTab: the address bar and where pages open', () => {
   assert.strictEqual(L.weatherWords(95).text, 'Thunderstorm');
 });
 
-test('SereneTab remembers each site once, newest first, and suggests while you type', () => {
+test('Lens remembers each site once, newest first, and suggests while you type', () => {
   const L = require('../js/logic.js');
   let h = [];
   h = L.remember(h, { url: 'https://a.com', title: 'A', at: 1 });
